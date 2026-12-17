@@ -208,6 +208,27 @@ test("slow mode glides in 16 steps and pauses longer", async () => {
   assert.equal(waits.at(-1), 250);
 });
 
+test("settle: false skips the pauses after the last step only", async () => {
+  const d = desk({ start: { x: 100, y: 50 } });
+  const waits = [];
+  const run = runner(d, { delay: async (ms) => waits.push(ms) });
+  await run.act([{ action: "scroll", dy: 200 }], { settle: false });
+  assert.deepEqual(waits, []);
+  await run.act(
+    [
+      { action: "scroll", dy: 200 },
+      { action: "scroll", dy: 200 },
+    ],
+    {
+      settle: false,
+    },
+  );
+  assert.deepEqual(waits, [55]);
+  waits.length = 0;
+  await run.act([{ action: "scroll", dy: 200 }]);
+  assert.deepEqual(waits, [55]);
+});
+
 test("typing is chunked on macOS and sent per character elsewhere", async () => {
   const text = "a".repeat(130);
   for (const [platform, sizes] of [

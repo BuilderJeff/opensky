@@ -290,7 +290,8 @@ function createSession({
     const { signal } = request.controller;
     // Same review rule as the desktop, applied to the whole batch before any
     // step runs. Built-in commands skip it there too.
-    if (localOnly) return runner.act(steps, { signal });
+    // A built-in command ends the request, so no screenshot waits on the screen.
+    if (localOnly) return runner.act(steps, { signal, settle: false });
     supported(steps);
     const review = steps.some((s) => needsReview(s));
     // Model keys that need no prompt still must reach the window they were

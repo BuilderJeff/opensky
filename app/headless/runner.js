@@ -63,7 +63,13 @@ function createRunner({
     throw Error("Paused · The pointer moved off target");
   }
 
-  async function execute(steps, signal, verify = async () => {}, geometry) {
+  async function execute(
+    steps,
+    signal,
+    verify = async () => {},
+    geometry,
+    settle = true,
+  ) {
     let step, keyTarget;
     const cancelled = () => {
       if (signal?.aborted) throw Error("Cancelled");
@@ -113,6 +119,9 @@ function createRunner({
     for (const s of steps) {
       step = s;
       const a = s.action;
+      // The settle pauses let the screen catch up before a model looks again.
+      // After the last step of a built-in command nothing looks, so skip them.
+      const settling = settle || s !== steps.at(-1);
       cancelled();
       // verify() enforces the original approval. Also pin the foreground
       // window across the waits in send(), including the last cursor read.
@@ -131,7 +140,7 @@ function createRunner({
         cancelled();
         await open(s.text);
         cancelled();
-        await pause(220);
+        if (settling) await pause(220);
         continue;
       }
       if (a === "wait") {
@@ -193,19 +202,19 @@ function createRunner({
           await pause(12);
         }
       }
-      await pause(slow ? 250 : 55);
+      if (settling) await pause(slow ? 250 : 55);
     }
     return "";
   }
 
   // verify(step, method) runs before every input and throws to stop the batch.
   // `bounds` is the geometry verify() checks the display against.
-  async function act(steps, { signal, verify, bounds } = {}) {
+  async function act(steps, { signal, verify, bounds, settle } = {}) {
     supported(steps);
     if (busy) throw Error("Paused · Another action is pending.");
     busy = true;
     try {
-      return await execute(steps, signal, verify, bounds);
+      return await execute(steps, signal, verify, bounds, settle);
     } finally {
       busy = false;
     }
